@@ -1,0 +1,138 @@
+"""Pokemon card aggregator: scraper and search.
+  pip install requests
+  python tcg_lookout.py scrape
+  python tcg_lookout.py export
+  python tcg_lookout.py search charizard
+"""
+import json, re, sqlite3, sys, time
+from urllib.robotparser import RobotFileParser
+import requests
+
+# (name, base URL, store sells only Pokemon)
+STORES = [
+    ("Silver Toy Shop", "https://www.silvertoyshop.co.za", False),
+    ("PokePlugZA", "https://pokeplug.co.za", True),
+    ("Poke Bulk SA", "https://www.pokebulk.co.za", True),
+    ("Big Bang Shop", "https://bigbangshop.co.za", False),
+    ("Alter TCS", "https://altertcs.co.za", False),
+]
+DELAY = 3  # seconds between requests
+http = requests.Session()
+http.headers["User-Agent"] = "CardSearchBot/0.1 (kirjam66@gmail.com)"
+
+def robots_for(base):
+    rp = RobotFileParser()
+    r = http.get(base + "/robots.txt", timeout=20)
+    if r.status_code in (401, 403) or r.status_code >= 500:
+        raise RuntimeError(f"robots.txt returned {r.status_code}, skipping")
+    rp.parse(r.text.splitlines() if r.ok else [])
+    return rp
+
+def get_json(url, robots):
+    if not robots.can_fetch(http.headers["User-Agent"], url):
+        return None
+    for wait in (60, 180, None):
+        time.sleep(DELAY)
+        r = http.get(url, timeout=30)
+        if r.status_code != 429:
+            break
+        if wait is None:
+            raise RuntimeError("store asked us to slow down")
+        asked = r.headers.get("Retry-After", "")
+        pause = max(wait, int(asked)) if asked.isdigit() else wait
+        print(f"  store is busy, waiting {pause} seconds...")
+        time.sleep(pause)
+    try:
+        return r.json() if r.ok else None
+    except ValueError:
+        return None
+
+def shopify(base, robots):
+    for page in range(1, 201):
+        data = get_json(f"{base}/products.json?limit=250&page={page}", robots)
+        if not data or not data.get("products"):
+            return
+        for p in data["products"]:
+            tags = p.get("tags") or []
+            extra = f"{p.get('product_type','')} {tags}"
+            for v in p["variants"]:
+                title = p["title"]
+                if v["title"] != "Default Title":
+                    title += f" - {v['title']}"
+                yield (title, float(v["price"]), bool(v.get("available")),
+                       f"{base}/products/{p['handle']}", extra)
+
+def woocommerce(base, robots):
+    for page in range(1, 501):
+        data = get_json(f"{base}/wp-json/wc/store/v1/products?per_page=100&page={page}", robots)
+        if not data or not isinstance(data, list):
+            return
+        for p in data:
+            pr = p["prices"]
+            price = int(pr["price"]) / 10 ** pr["currency_minor_unit"]
+            extra = " ".join(c["name"] for c in p.get("categories", []))
+            yield p["name"], price, p["is_in_stock"], p["permalink"], extra
+
+def database():
+    db = sqlite3.connect("cards.db")
+    db.execute("""CREATE TABLE IF NOT EXISTS listings(
+        store TEXT, title TEXT, number TEXT, price REAL,
+        in_stock INTEGER, url TEXT, seen INTEGER)""")
+    return db
+
+def scrape():
+    db = database()
+    for name, base, only_pokemon in STORES:
+        try:
+            robots = robots_for(base)
+            rows = []
+            for adapter in (shopify, woocommerce):
+                for title, price, stock, url, extra in adapter(base, robots):
+                    text = f"{title} {extra}".lower()
+                    if not only_pokemon and not re.search(r"pok[eé]", text):
+                        continue
+                    m = re.search(r"\b\d{1,3}\s?/\s?\d{2,3}\b", title)
+                    rows.append((name, title, m.group().replace(" ", "") if m else None,
+                                 price, stock, url, int(time.time())))
+                if rows:
+                    break
+            if not rows:
+                print(f"{name}: nothing found, needs a custom adapter")
+                continue
+            with db:  # replace old data only after a full successful run
+                db.execute("DELETE FROM listings WHERE store=?", (name,))
+                db.executemany("INSERT INTO listings VALUES(?,?,?,?,?,?,?)", rows)
+            print(f"{name}: {len(rows)} listings")
+        except Exception as e:
+            print(f"{name}: failed ({e})")
+
+def export():
+    db = database()
+    db.row_factory = sqlite3.Row
+    rows = [dict(r) for r in db.execute("SELECT * FROM listings")]
+    with open("data.js", "w", encoding="utf-8") as f:
+        f.write("window.CARDS = " + json.dumps(rows) + ";")
+    print(f"Saved {len(rows)} listings to data.js")
+
+def search(query):
+    words = query.lower().split()
+    where = " AND ".join(["lower(title) LIKE ?"] * len(words)) or "1"
+    sql = f"""SELECT price, store, title, url, in_stock FROM listings WHERE {where}
+              ORDER BY in_stock DESC, price LIMIT 30"""
+    rows = database().execute(sql, [f"%{w}%" for w in words]).fetchall()
+    if not rows:
+        print("No matching cards found.")
+    for price, store, title, url, stock in rows:
+        label = "" if stock else " | SOLD OUT"
+        print(f"R{price:,.2f} | {store} | {title}{label}\n    {url}")
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["scrape"]:
+        scrape()
+        export()
+    elif sys.argv[1:2] == ["export"]:
+        export()
+    elif sys.argv[1:2] == ["search"]:
+        search(" ".join(sys.argv[2:]))
+    else:
+        print(__doc__)

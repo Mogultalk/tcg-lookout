@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TCG Lookout: Pokémon card prices in South Africa</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef4f5;--card:#fff;--ink:#10303a;--soft:#52717a;--sea:#0b5c6b;--tag:#ffd23f}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0c2229;--card:#14333c;--ink:#e8f4f5;--soft:#9cbcc3;--sea:#08414c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+header{background:var(--sea);color:#fff;padding:32px 16px}
+.wrap{max-width:760px;margin:auto}
+h1{font:800 clamp(2.2rem,8vw,3.6rem)/1 'Bricolage Grotesque',sans-serif;margin:0 0 8px}
+header p{margin:0 0 20px}
+input[type=search]{width:100%;font-size:1.15rem;padding:14px 16px;border:3px solid var(--tag);border-radius:8px;background:var(--card);color:var(--ink)}
+main{padding:16px}
+.filters{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+select{font:inherit;padding:6px;background:var(--card);color:var(--ink)}
+ul{list-style:none;padding:0}
+li{display:flex;gap:14px;align-items:center;background:var(--card);padding:12px;margin-bottom:8px;border-radius:6px}
+.price{font:800 1.05rem 'Bricolage Grotesque',sans-serif;background:var(--tag);color:#10303a;padding:8px;min-width:96px;text-align:center;border-radius:4px}
+.info{flex:1;min-width:0;overflow-wrap:anywhere}
+.info small{display:block;color:var(--soft)}
+a{color:inherit;font-weight:600}
+.out{opacity:.6}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<h1>TCG Lookout</h1>
+<p>Find Pokémon cards at South African shops.</p>
+<input type="search" id="q" placeholder="Card name, e.g. Charizard" aria-label="Search for a card">
+</div></header>
+<main class="wrap">
+<div class="filters">
+<label><input type="checkbox" id="stock" checked> In stock only</label>
+<label>Shop <select id="shop"><option value="">All shops</option></select></label>
+</div>
+<p id="status" aria-live="polite"></p>
+<ul id="list"></ul>
+</main>
+<script src="data.js"></script>
+<script>
+const cards = window.CARDS || [];
+const $ = id => document.getElementById(id);
+const plain = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+for (const name of [...new Set(cards.map(c => c.store))].sort())
+  $("shop").add(new Option(name, name));
+
+function render() {
+  const words = plain($("q").value).split(/\s+/).filter(Boolean);
+  const found = cards.filter(c =>
+    (!$("stock").checked || c.in_stock) &&
+    (!$("shop").value || c.store === $("shop").value) &&
+    words.every(w => plain(c.title).includes(w))
+  ).sort((a, b) => b.in_stock - a.in_stock || a.price - b.price);
+
+  $("list").replaceChildren(...found.slice(0, 100).map(c => {
+    const li = document.createElement("li");
+    if (!c.in_stock) li.className = "out";
+    const price = document.createElement("span");
+    price.className = "price";
+    price.textContent = "R" + c.price.toFixed(2);
+    const info = document.createElement("div");
+    info.className = "info";
+    const link = document.createElement("a");
+    link.textContent = c.title;
+    if (/^https?:/.test(c.url)) link.href = c.url;
+    link.target = "_blank";
+    link.rel = "noopener";
+    const meta = document.createElement("small");
+    meta.textContent = c.store + (c.in_stock ? "" : ", sold out") +
+      ". Checked " + new Date(c.seen * 1000).toLocaleDateString("en-ZA");
+    info.append(link, meta);
+    li.append(price, info);
+    return li;
+  }));
+
+  $("status").textContent = !cards.length
+    ? "No card data yet. Run: py card_scraper.py export"
+    : !found.length ? "No cards found. Try a shorter name or untick In stock only."
+    : found.length > 100 ? `Showing the first 100 of ${found.length} results.`
+    : `${found.length} results`;
+}
+["q", "stock", "shop"].forEach(id => $(id).addEventListener("input", render));
+render();
+</script>
+</body>
+</html>
