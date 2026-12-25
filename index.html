@@ -4,87 +4,146 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TCG Lookout: Pokémon card prices in South Africa</title>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&display=swap" rel="stylesheet">
+<meta name="description" content="Compare Pokémon card prices at South African shops.">
+<link rel="icon" href="logo.png">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--bg:#eef4f5;--card:#fff;--ink:#10303a;--soft:#52717a;--sea:#0b5c6b;--tag:#ffd23f}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0c2229;--card:#14333c;--ink:#e8f4f5;--soft:#9cbcc3;--sea:#08414c}}
+:root{color-scheme:light;--bg:#f3f4fb;--card:#fff;--ink:#12142c;--soft:#555873;--line:#d5d8ec;--sea:#050e7d;--accent:#050e7d;--on:#fff;--tag:#ffd00d}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#12142c;--card:#1d2044;--ink:#f1f2fb;--soft:#b3b6d6;--line:#353968;--sea:#050e7d;--accent:#ffd00d;--on:#12142c}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
-header{background:var(--sea);color:#fff;padding:32px 16px}
-.wrap{max-width:760px;margin:auto}
-h1{font:800 clamp(2.2rem,8vw,3.6rem)/1 'Bricolage Grotesque',sans-serif;margin:0 0 8px}
-header p{margin:0 0 20px}
-input[type=search]{width:100%;font-size:1.15rem;padding:14px 16px;border:3px solid var(--tag);border-radius:8px;background:var(--card);color:var(--ink)}
-main{padding:16px}
-.filters{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
-select{font:inherit;padding:6px;background:var(--card);color:var(--ink)}
-ul{list-style:none;padding:0}
-li{display:flex;gap:14px;align-items:center;background:var(--card);padding:12px;margin-bottom:8px;border-radius:6px}
-.price{font:800 1.05rem 'Bricolage Grotesque',sans-serif;background:var(--tag);color:#10303a;padding:8px;min-width:96px;text-align:center;border-radius:4px}
-.info{flex:1;min-width:0;overflow-wrap:anywhere}
-.info small{display:block;color:var(--soft)}
-a{color:inherit;font-weight:600}
-.out{opacity:.6}
+.wrap{max-width:960px;margin:auto;padding:0 16px}
+header{background:var(--sea);color:#fff;padding:20px 0 4px;text-align:center}
+header img{width:min(320px,80%);height:auto}
+h1{margin:0 0 6px}
+header p{margin:0}
+.bar{position:sticky;top:0;z-index:2;background:var(--sea);padding:10px 0 14px;border-bottom:4px solid #f92e14}
+input,select,button{font:inherit;color:var(--ink)}
+input{width:100%;font-size:1.15rem;padding:14px 16px;border:3px solid var(--tag);border-radius:12px;background:var(--card)}
+:focus-visible{outline:3px solid var(--tag);outline-offset:2px}
+button,select{min-height:42px;background:var(--card);border:1px solid var(--line);border-radius:21px;padding:6px 14px;cursor:pointer}
+.row{display:flex;gap:8px;overflow-x:auto;padding:12px 2px 2px}
+.row button{white-space:nowrap}
+button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+label{display:flex;gap:6px;align-items:center;min-height:42px}
+label input{width:20px;height:20px;accent-color:var(--accent)}
+#status{color:var(--soft)}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
+li a{display:flex;flex-direction:column;gap:8px;height:100%;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;color:inherit;text-decoration:none;overflow-wrap:anywhere}
+li a:hover{border-color:var(--accent)}
+.price{align-self:flex-start;font:800 1.3rem 'Bricolage Grotesque',sans-serif;background:var(--tag);color:#12142c;padding:4px 10px;border-radius:6px}
+.title{font-weight:600;flex:1}
+.meta{display:flex;justify-content:space-between;gap:8px;color:var(--soft);font-size:.9rem}
+.out .price{background:var(--line);color:var(--ink)}
+#more,#reset{display:block;margin:20px auto}
+[hidden]{display:none!important}
+footer{color:var(--soft);font-size:.9rem;padding-top:24px;padding-bottom:32px}
 </style>
 </head>
 <body>
 <header><div class="wrap">
-<h1>TCG Lookout</h1>
-<p>Find Pokémon cards at South African shops.</p>
-<input type="search" id="q" placeholder="Card name, e.g. Charizard" aria-label="Search for a card">
+<h1><img src="logo.png" width="720" height="460" alt="TCG Lookout"></h1>
+<p>Compare Pokémon card prices at South African shops.</p>
 </div></header>
+<div class="bar"><div class="wrap">
+<input type="search" id="q" placeholder="Search a card, set or box" aria-label="Search" autocomplete="off">
+</div></div>
 <main class="wrap">
+<div class="row" id="chips" aria-label="Popular searches"></div>
+<div class="row" id="types" aria-label="Product type"></div>
 <div class="filters">
+<select id="shop" aria-label="Shop"><option value="">All shops</option></select>
+<select id="sort" aria-label="Sort by"><option value="low">Cheapest first</option><option value="high">Most expensive first</option><option value="name">Name A to Z</option></select>
 <label><input type="checkbox" id="stock" checked> In stock only</label>
-<label>Shop <select id="shop"><option value="">All shops</option></select></label>
 </div>
 <p id="status" aria-live="polite"></p>
 <ul id="list"></ul>
+<button id="more" hidden>Show more</button>
+<button id="reset" hidden>Clear search and filters</button>
 </main>
+<footer class="wrap">Prices can change. Check the shop's page before you buy. <span id="updated"></span></footer>
 <script src="data.js"></script>
 <script>
-const cards = window.CARDS || [];
 const $ = id => document.getElementById(id);
 const plain = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const extras = /\b(figures?|plush|play ?mats?|sleeves?|binders?|deck ?box(es)?|toploaders?|portfolios?|funko|keychains?|key ?rings?|mugs?|t-?shirts?|backpacks?|poke ?balls?)\b/;
+const sealed = /\b(booster|box|tin|collection|bundle|decks?|packs?|blister|etb)\b/;
+const cards = (window.CARDS || []).map(c => {
+  const t = plain(c.title);
+  return {...c, t, type: extras.test(t) ? "extra" : sealed.test(t) ? "sealed" : "single"};
+});
+let type = "cards", limit = 48;
+
+function button(parent, text, onClick) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.textContent = text;
+  b.onclick = onClick;
+  $(parent).append(b);
+  return b;
+}
+for (const name of ["Charizard", "Pikachu", "Umbreon", "Gengar", "Mew", "Elite Trainer Box"])
+  button("chips", name, () => { $("q").value = name; update(); });
+const tabs = [["cards", "Cards and sealed"], ["single", "Singles"], ["sealed", "Sealed"], ["all", "Everything"]];
+for (const [key, text] of tabs)
+  button("types", text, () => { type = key; update(); }).dataset.key = key;
 for (const name of [...new Set(cards.map(c => c.store))].sort())
   $("shop").add(new Option(name, name));
+if (cards.length)
+  $("updated").textContent = "Latest check: " +
+    new Date(cards.reduce((m, c) => Math.max(m, c.seen), 0) * 1000).toLocaleDateString("en-ZA") + ".";
+
+function el(tag, className, text) {
+  const e = document.createElement(tag);
+  e.className = className;
+  if (text) e.textContent = text;
+  return e;
+}
 
 function render() {
   const words = plain($("q").value).split(/\s+/).filter(Boolean);
+  const order = {
+    low: (a, b) => a.price - b.price,
+    high: (a, b) => b.price - a.price,
+    name: (a, b) => a.title.localeCompare(b.title)
+  }[$("sort").value];
   const found = cards.filter(c =>
+    (type === "all" || (type === "cards" ? c.type !== "extra" : c.type === type)) &&
     (!$("stock").checked || c.in_stock) &&
     (!$("shop").value || c.store === $("shop").value) &&
-    words.every(w => plain(c.title).includes(w))
-  ).sort((a, b) => b.in_stock - a.in_stock || a.price - b.price);
+    words.every(w => c.t.includes(w))
+  ).sort((a, b) => b.in_stock - a.in_stock || order(a, b));
 
-  $("list").replaceChildren(...found.slice(0, 100).map(c => {
-    const li = document.createElement("li");
-    if (!c.in_stock) li.className = "out";
-    const price = document.createElement("span");
-    price.className = "price";
-    price.textContent = "R" + c.price.toFixed(2);
-    const info = document.createElement("div");
-    info.className = "info";
-    const link = document.createElement("a");
-    link.textContent = c.title;
-    if (/^https?:/.test(c.url)) link.href = c.url;
-    link.target = "_blank";
-    link.rel = "noopener";
-    const meta = document.createElement("small");
-    meta.textContent = c.store + (c.in_stock ? "" : ", sold out") +
-      ". Checked " + new Date(c.seen * 1000).toLocaleDateString("en-ZA");
-    info.append(link, meta);
-    li.append(price, info);
+  $("list").replaceChildren(...found.slice(0, limit).map(c => {
+    const li = el("li", c.in_stock ? "" : "out");
+    const a = el("a", "");
+    if (/^https?:/.test(c.url)) a.href = c.url;
+    a.target = "_blank";
+    a.rel = "noopener";
+    const meta = el("span", "meta");
+    meta.append(el("span", "", c.store), el("span", "", c.in_stock ? "In stock" : "Sold out"));
+    a.append(el("span", "price", "R" + c.price.toFixed(2)), el("span", "title", c.title), meta);
+    li.append(a);
     return li;
   }));
 
-  $("status").textContent = !cards.length
-    ? "No card data yet. Run: py card_scraper.py export"
-    : !found.length ? "No cards found. Try a shorter name or untick In stock only."
-    : found.length > 100 ? `Showing the first 100 of ${found.length} results.`
-    : `${found.length} results`;
+  for (const b of $("types").children) b.setAttribute("aria-pressed", b.dataset.key === type);
+  $("status").textContent = !cards.length ? "Prices didn't load. Refresh the page to try again."
+    : !found.length ? "Nothing matches. Try a shorter name, or untick In stock only."
+    : `${found.length} ${found.length === 1 ? "result" : "results"}`;
+  $("more").hidden = found.length <= limit;
+  $("reset").hidden = found.length > 0 || !cards.length;
 }
-["q", "stock", "shop"].forEach(id => $(id).addEventListener("input", render));
+function update() { limit = 48; render(); }
+for (const id of ["q", "shop", "sort", "stock"]) $(id).addEventListener("input", update);
+$("more").onclick = () => { limit += 48; render(); };
+$("reset").onclick = () => {
+  $("q").value = $("shop").value = "";
+  $("stock").checked = false;
+  type = "all";
+  update();
+};
 render();
 </script>
 </body>
