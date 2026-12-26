@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TCG Lookout: Pokémon card prices in South Africa</title>
+<meta name="description" content="Compare Pokémon card prices at South African shops.">
+<link rel="icon" href="logo.png">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f3f4fb;--card:#fff;--ink:#12142c;--soft:#555873;--line:#d5d8ec;--sea:#050e7d;--accent:#050e7d;--on:#fff;--tag:#ffd00d}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#12142c;--card:#1d2044;--ink:#f1f2fb;--soft:#b3b6d6;--line:#353968;--sea:#050e7d;--accent:#ffd00d;--on:#12142c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+.wrap{max-width:960px;margin:auto;padding:0 16px}
+header{background:var(--sea);color:#fff;padding:20px 0 4px;text-align:center}
+header img{width:min(320px,80%);height:auto}
+h1{margin:0 0 6px}
+header p{margin:0}
+.bar{position:sticky;top:0;z-index:2;background:var(--sea);padding:10px 0 14px;border-bottom:4px solid #f92e14}
+input,select,button{font:inherit;color:var(--ink)}
+input{width:100%;font-size:1.15rem;padding:14px 16px;border:3px solid var(--tag);border-radius:12px;background:var(--card)}
+:focus-visible{outline:3px solid var(--tag);outline-offset:2px}
+button,select{min-height:42px;background:var(--card);border:1px solid var(--line);border-radius:21px;padding:6px 14px;cursor:pointer}
+.row{display:flex;gap:8px;overflow-x:auto;padding:12px 2px 2px}
+.row button{white-space:nowrap}
+button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+label{display:flex;gap:6px;align-items:center;min-height:42px}
+label input{width:20px;height:20px;accent-color:var(--accent)}
+#status{color:var(--soft)}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
+li a{display:flex;flex-direction:column;gap:8px;height:100%;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;color:inherit;text-decoration:none;overflow-wrap:anywhere}
+li a:hover{border-color:var(--accent)}
+.pic{height:220px;display:flex;align-items:center;justify-content:center;background:var(--bg);border-radius:8px;color:var(--soft);font-size:.9rem}
+.pic img{max-width:100%;max-height:100%;object-fit:contain}
+.price{align-self:flex-start;font:800 1.3rem 'Bricolage Grotesque',sans-serif;background:var(--tag);color:#12142c;padding:4px 10px;border-radius:6px}
+.title{font-weight:600;flex:1}
+.meta{display:flex;justify-content:space-between;gap:8px;color:var(--soft);font-size:.9rem}
+.out .price{background:var(--line);color:var(--ink)}
+#more,#reset{display:block;margin:20px auto}
+[hidden]{display:none!important}
+footer{color:var(--soft);font-size:.9rem;padding-top:24px;padding-bottom:32px}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<h1><img src="logo.png" width="720" height="460" alt="TCG Lookout"></h1>
+<p>Compare Pokémon card prices at South African shops.</p>
+</div></header>
+<div class="bar"><div class="wrap">
+<input type="search" id="q" placeholder="Search a card, set or box" aria-label="Search" autocomplete="off">
+</div></div>
+<main class="wrap">
+<div class="row" id="chips" aria-label="Popular searches"></div>
+<div class="row" id="types" aria-label="Product type"></div>
+<div class="filters">
+<select id="shop" aria-label="Shop"><option value="">All shops</option></select>
+<select id="sort" aria-label="Sort by"><option value="low">Cheapest first</option><option value="high">Most expensive first</option><option value="name">Name A to Z</option></select>
+<label><input type="checkbox" id="stock" checked> In stock only</label>
+</div>
+<p id="status" aria-live="polite"></p>
+<ul id="list"></ul>
+<button id="more" hidden>Show more</button>
+<button id="reset" hidden>Clear search and filters</button>
+</main>
+<footer class="wrap">Prices can change. Check the shop's page before you buy. <span id="updated"></span></footer>
+<script src="data.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const plain = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const extras = /\b(figures?|plush|play ?mats?|sleeves?|binders?|deck ?box(es)?|toploaders?|portfolios?|funko|keychains?|key ?rings?|mugs?|t-?shirts?|backpacks?|poke ?balls?)\b/;
+const sealed = /\b(booster|box|tin|collection|bundle|decks?|packs?|blister|etb)\b/;
+const cards = (window.CARDS || []).map(c => {
+  const t = plain(c.title);
+  return {...c, t, type: extras.test(t) ? "extra" : sealed.test(t) ? "sealed" : "single"};
+});
+let type = "cards", limit = 48;
+
+function button(parent, text, onClick) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.textContent = text;
+  b.onclick = onClick;
+  $(parent).append(b);
+  return b;
+}
+for (const name of ["Charizard", "Pikachu", "Umbreon", "Gengar", "Mew", "Elite Trainer Box"])
+  button("chips", name, () => { $("q").value = name; update(); });
+const tabs = [["cards", "Cards and sealed"], ["single", "Singles"], ["sealed", "Sealed"], ["all", "Everything"]];
+for (const [key, text] of tabs)
+  button("types", text, () => { type = key; update(); }).dataset.key = key;
+for (const name of [...new Set(cards.map(c => c.store))].sort())
+  $("shop").add(new Option(name, name));
+if (cards.length)
+  $("updated").textContent = "Latest check: " +
+    new Date(cards.reduce((m, c) => Math.max(m, c.seen), 0) * 1000).toLocaleDateString("en-ZA") + ".";
+
+function el(tag, className, text) {
+  const e = document.createElement(tag);
+  e.className = className;
+  if (text) e.textContent = text;
+  return e;
+}
+
+function render() {
+  const words = plain($("q").value).split(/\s+/).filter(Boolean);
+  const order = {
+    low: (a, b) => a.price - b.price,
+    high: (a, b) => b.price - a.price,
+    name: (a, b) => a.title.localeCompare(b.title)
+  }[$("sort").value];
+  const found = cards.filter(c =>
+    (type === "all" || (type === "cards" ? c.type !== "extra" : c.type === type)) &&
+    (!$("stock").checked || c.in_stock) &&
+    (!$("shop").value || c.store === $("shop").value) &&
+    words.every(w => c.t.includes(w))
+  ).sort((a, b) => b.in_stock - a.in_stock || order(a, b));
+
+  $("list").replaceChildren(...found.slice(0, limit).map(c => {
+    const li = el("li", c.in_stock ? "" : "out");
+    const a = el("a", "");
+    if (/^https?:/.test(c.url)) a.href = c.url;
+    a.target = "_blank";
+    a.rel = "noopener";
+    const meta = el("span", "meta");
+    meta.append(el("span", "", c.store), el("span", "", c.in_stock ? "In stock" : "Sold out"));
+    const pic = el("span", "pic", "No picture");
+    if (/^https:/.test(c.image || "")) {
+      const img = el("img", "");
+      img.alt = "";
+      img.loading = "lazy";
+      img.referrerPolicy = "no-referrer";
+      img.onerror = () => pic.replaceChildren("No picture");
+      const u = new URL(c.image);
+      if (u.hostname === "cdn.shopify.com" || u.pathname.startsWith("/cdn/shop/"))
+        u.searchParams.set("width", "400");
+      img.src = u.href;
+      pic.replaceChildren(img);
+    }
+    a.append(pic, el("span", "price", "R" + c.price.toFixed(2)), el("span", "title", c.title), meta);
+    li.append(a);
+    return li;
+  }));
+
+  for (const b of $("types").children) b.setAttribute("aria-pressed", b.dataset.key === type);
+  $("status").textContent = !cards.length ? "Prices didn't load. Refresh the page to try again."
+    : !found.length ? "Nothing matches. Try a shorter name, or untick In stock only."
+    : `${found.length} ${found.length === 1 ? "result" : "results"}`;
+  $("more").hidden = found.length <= limit;
+  $("reset").hidden = found.length > 0 || !cards.length;
+}
+function update() { limit = 48; render(); }
+for (const id of ["q", "shop", "sort", "stock"]) $(id).addEventListener("input", update);
+$("more").onclick = () => { limit += 48; render(); };
+$("reset").onclick = () => {
+  $("q").value = $("shop").value = "";
+  $("stock").checked = false;
+  type = "all";
+  update();
+};
+render();
+</script>
+</body>
+</html>
