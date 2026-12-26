@@ -12,15 +12,18 @@ import requests
 STORES = [
     ("Silver Toy Shop", "https://www.silvertoyshop.co.za", False),
     ("PokePlugZA", "https://pokeplug.co.za", True),
-    ("Poke Bulk SA", "https://www.pokebulk.co.za", True),
     ("Big Bang Shop", "https://bigbangshop.co.za", False),
     ("Alter TCS", "https://altertcs.co.za", False),
     ("Hikari TCG", "https://hikaritcg.co.za", False),
     ("PokeVault ZA", "https://pokevaultza.com", True),
-    ("Qustom Collectibles", "https://qustomcollectibles.com", False),
     ("Aniware", "https://sealed.aniware.co.za", False),
     ("PokeHype", "https://pokehype.co.za", False),
     ("Card Legends", "https://cardlegends.co.za", False),
+    ("PokePoke", "https://pokepoke.co.za", True),
+    ("Gengar Games", "https://www.gengargames.com", False),
+    ("Hobby Hole", "https://hobbyhole.co.za", False),
+    ("Magic and Monsters", "https://magicandmonsters.co.za", False),
+    ("Untapped Potential", "https://www.untappedpotentialtcg.co.za", False),
 ]
 DELAY = 3  # seconds between requests
 http = requests.Session()
