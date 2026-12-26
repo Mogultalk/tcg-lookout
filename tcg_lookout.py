@@ -15,11 +15,16 @@ STORES = [
     ("Poke Bulk SA", "https://www.pokebulk.co.za", True),
     ("Big Bang Shop", "https://bigbangshop.co.za", False),
     ("Alter TCS", "https://altertcs.co.za", False),
+    ("Hikari TCG", "https://hikaritcg.co.za", False),
+    ("PokeVault ZA", "https://pokevaultza.com", True),
+    ("Qustom Collectibles", "https://qustomcollectibles.com", False),
+    ("Aniware", "https://sealed.aniware.co.za", False),
+    ("PokeHype", "https://pokehype.co.za", False),
+    ("Card Legends", "https://cardlegends.co.za", False),
 ]
 DELAY = 3  # seconds between requests
 http = requests.Session()
-http.headers["User-Agent"] = "CardSearchBot/0.1 (kirjam66@gmail.com)"
-
+http.headers["User-Agent"] = "CardSearchBot/0.1 (https://tcglookout.co.za)"
 def robots_for(base):
     rp = RobotFileParser()
     r = http.get(base + "/robots.txt", timeout=20)
