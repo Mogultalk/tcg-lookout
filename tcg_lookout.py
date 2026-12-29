@@ -124,13 +124,45 @@ def scrape():
         except Exception as e:
             print(f"{name}: failed ({e})")
 
+LIMIT = 20_000_000  # bytes; Cloudflare refuses files over 25 MiB
+
 def export():
     db = database()
-    db.row_factory = sqlite3.Row
-    rows = [dict(r) for r in db.execute("SELECT * FROM listings")]
+    names = [s[0] for s in STORES]
+    unique = {}
+    for store, title, price, stock, url, seen, image in db.execute(
+            "SELECT store, title, price, in_stock, url, seen, image FROM listings"):
+        if store not in names:
+            continue
+        image = image or ""
+        if not image.startswith("https://") or len(image) > 300:
+            image = ""
+        unique[(store, url, title)] = [names.index(store), title[:150], price,
+                                       int(bool(stock)), url, seen, image]
+    rows = list(unique.values())
+
+    def build():
+        return ("window.CARDS = " + json.dumps(rows, separators=(",", ":"))
+                + ".map(r => ({store: " + json.dumps(names) + "[r[0]], title: r[1], price: r[2], "
+                "in_stock: r[3], url: r[4], seen: r[5], image: r[6]}));")
+
+    text = build()
+    if len(text.encode()) > LIMIT:  # first drop pictures of sold-out items
+        for r in rows:
+            if not r[3]:
+                r[6] = ""
+        text = build()
+    if len(text.encode()) > LIMIT:  # then drop sold-out items
+        rows = [r for r in rows if r[3]]
+        text = build()
+    while len(text.encode()) > LIMIT:  # last resort
+        rows = rows[:int(len(rows) * 0.9)]
+        text = build()
     with open("data.js", "w", encoding="utf-8") as f:
-        f.write("window.CARDS = " + json.dumps(rows) + ";")
-    print(f"Saved {len(rows)} listings to data.js")
+        f.write(text)
+    for i, name in enumerate(names):
+        print(f"  {name}: {sum(r[0] == i for r in rows)} unique")
+    print(f"Saved {len(rows)} listings to data.js ({len(text.encode()) / 1e6:.1f} MB)")
 
 def search(query):
     words = query.lower().split()
@@ -148,6 +180,7 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["scrape"]:
         scrape()
         export()
+        database().execute("VACUUM")
     elif sys.argv[1:2] == ["export"]:
         export()
     elif sys.argv[1:2] == ["search"]:
