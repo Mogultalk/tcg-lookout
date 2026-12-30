@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Community | TCG Lookout</title>
+<meta name="description" content="Follow TCG Lookout and join our group chats.">
+<link rel="icon" href="logo.png">
+<style>
+:root{color-scheme:light;--bg:#f3f4fb;--card:#fff;--ink:#12142c;--soft:#555873;--line:#d5d8ec;--sea:#050e7d;--accent:#050e7d;--on:#fff;--tag:#ffd00d}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#12142c;--card:#1d2044;--ink:#f1f2fb;--soft:#b3b6d6;--line:#353968;--sea:#050e7d;--accent:#ffd00d;--on:#12142c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+.wrap{max-width:640px;margin:auto;padding:0 16px}
+header{background:var(--sea);color:#fff;padding:20px 0 16px;text-align:center;border-bottom:5px solid #f92e14}
+header img{width:min(320px,80%);height:auto}
+h1{margin:0 0 6px}
+header p{margin:0}
+h2{font-size:1.2rem;margin:28px 0 10px}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.link{display:block;padding:14px 20px;border-radius:30px;background:#ffd00d;color:#12142c;font-weight:700;text-align:center;text-decoration:none}
+a.link:hover{filter:brightness(1.07)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+span.link{background:var(--card);color:var(--soft);border:2px dashed var(--line)}
+main{padding-bottom:32px}
+</style>
+</head>
+<body>
+<header>
+<h1><img src="logo.png" width="720" height="460" alt="TCG Lookout"></h1>
+<p>Follow us and join the chat.</p>
+<nav style="display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:10px"><a href="index.html" style="padding:8px 16px;border-radius:20px;font-weight:700;text-decoration:none;border:2px solid #ffd00d;color:#ffd00d">Price search</a><a href="duck-race.html" style="padding:8px 16px;border-radius:20px;font-weight:700;text-decoration:none;border:2px solid #ffd00d;color:#ffd00d">Duck race</a><a href="community.html" aria-current="page" style="padding:8px 16px;border-radius:20px;font-weight:700;text-decoration:none;border:2px solid #ffd00d;background:#ffd00d;color:#12142c">Community</a></nav>
+</header>
+<main class="wrap">
+<h2>Social media</h2>
+<ul id="social"></ul>
+<h2>Group chats</h2>
+<ul id="chats"></ul>
+</main>
+<script>
+// To add another link, copy a line and change the name and address.
+const links = {
+  social: [
+    ["Instagram", "https://www.instagram.com/tcg_lookout/"]
+  ],
+  chats: [
+    ["WhatsApp trade group", "https://chat.whatsapp.com/DDeXaZQBlBMDftIVEKq66t"],
+    ["WhatsApp general group", "https://chat.whatsapp.com/EYeM9UdJvMlAnF80SY6Tkz?s=cl&p=a&iam=2"]
+  ]
+};
+for (const [id, items] of Object.entries(links))
+  for (const [name, url] of items) {
+    const a = document.createElement(url ? "a" : "span");
+    a.className = "link";
+    a.textContent = url ? name : name + " (coming soon)";
+    if (url) { a.href = url; a.target = "_blank"; a.rel = "noopener"; }
+    const li = document.createElement("li");
+    li.append(a);
+    document.getElementById(id).append(li);
+  }
+</script>
+</body>
+</html>
