@@ -46,7 +46,7 @@ button:disabled,textarea:disabled{opacity:.5}
 <label><input type="checkbox" id="remove"> Remove winner after each draw</label>
 </div>
 <div id="winner" aria-live="polite"></div>
-<div id="wheelbox" hidden style="position:relative;max-width:420px;margin:auto"><div style="position:absolute;left:50%;top:-4px;margin-left:-14px;border:14px solid transparent;border-top:28px solid #f92e14;filter:drop-shadow(0 0 3px #fff);z-index:1"></div><canvas id="wheel" width="800" height="800" style="width:100%;display:block"></canvas><div id="hub"><img alt=""></div></div>
+<div id="wheelbox" hidden style="position:relative;max-width:max(300px, min(100%, calc(100vh - 110px)));margin:auto"><div style="position:absolute;left:50%;top:-4px;margin-left:-14px;border:14px solid transparent;border-top:28px solid #f92e14;filter:drop-shadow(0 0 3px #fff);z-index:1"></div><canvas id="wheel" width="1600" height="1600" style="width:100%;display:block"></canvas><div id="hub"><img alt=""></div></div>
 <div id="pond"></div>
 </main>
 <script>
@@ -95,9 +95,10 @@ $("pick").onclick = () => {
   if (!names.length) return $("winner").textContent = "Add some names first.";
   show(true);
   busy(true);
-  $("winner").textContent = "Spinning…";
+  $("winner").scrollIntoView({behavior: "smooth", block: "start"});
   const w = random(names.length), seg = 2 * Math.PI / names.length;
   const c = $("wheel"), g = c.getContext("2d");
+  g.setTransform(2, 0, 0, 2, 0, 0);
   g.clearRect(0, 0, 800, 800);
   names.forEach((name, i) => {
     g.save();
@@ -108,13 +109,13 @@ $("pick").onclick = () => {
     g.arc(0, 0, 395, 0, seg);
     g.fillStyle = ["#050e7d", "#ffd00d", "#f92e14", "#12142c"][i === names.length - 1 && i % 4 === 0 ? 1 : i % 4];
     g.fill();
-    if (names.length <= 40) {
+    {
       g.rotate(seg / 2);
       g.fillStyle = g.fillStyle === "#ffd00d" ? "#12142c" : "#fff";
-      g.font = "bold " + (names.length > 20 ? 20 : 30) + "px system-ui";
+      g.font = "bold " + Math.min(30, seg * 370 * 0.85) + "px system-ui";
       g.textAlign = "right";
       g.textBaseline = "middle";
-      g.fillText(name.slice(0, 18), 370, 0);
+      g.fillText(name.slice(0, 18), 382, 0, 255);
     }
     g.restore();
   });
@@ -122,7 +123,9 @@ $("pick").onclick = () => {
   const start = performance.now();
   (function spin(now) {
     const t = Math.min(Math.max(now - start, 0) / 6000, 1);
-    c.style.transform = `rotate(${stop * (1 - (1 - t) ** 4)}rad)`;
+    const angle = stop * (1 - (1 - t) ** 4), turn = 2 * Math.PI;
+    c.style.transform = `rotate(${angle}rad)`;
+    $("winner").textContent = names[Math.floor(((turn - angle % turn) % turn) / seg) % names.length];
     if (t < 1) requestAnimationFrame(spin); else finish(names, w);
   })(start);
 };
