@@ -13,7 +13,7 @@
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
-main{max-width:860px;margin:auto;padding:16px}
+main{max-width:1100px;margin:auto;padding:16px}
 header{background:#050e7d;color:#ffd00d;text-align:center;padding:12px;border-bottom:5px solid #f92e14}
 header img{width:190px;max-width:60%}
 h1{margin:4px 0 0;font-size:1.5rem}
@@ -22,11 +22,12 @@ textarea{width:100%;height:140px;font:inherit;padding:12px;border:2px solid var(
 button{font:inherit;font-weight:700;min-height:46px;padding:8px 20px;border:0;border-radius:23px;background:#ffd00d;color:#12142c;cursor:pointer}
 button:disabled,textarea:disabled{opacity:.5}
 #winner{font-size:1.8rem;font-weight:800;text-align:center;min-height:1.5em;overflow-wrap:anywhere}
-#pond{background:#050e7d;border:4px solid #ffd00d;border-radius:12px;max-height:60vh;overflow-y:auto}
-.lane{position:relative;height:48px;border-bottom:2px dashed #ffd00d66;border-right:10px solid #f92e14}
-.duck{position:absolute;top:4px;left:0;display:flex;align-items:center;gap:6px;white-space:nowrap}
-.duck b{font-size:28px;line-height:1;display:inline-block;transform:scaleX(-1)}
-.duck span{background:#ffd00d;color:#12142c;font-weight:700;border-radius:8px;padding:0 8px;font-size:.85rem;max-width:130px;overflow:hidden;text-overflow:ellipsis}
+#pond{background:#050e7d;border:4px solid #ffd00d;border-radius:12px;overflow:hidden;display:grid;grid-auto-flow:column;column-gap:4px}
+#pond[hidden]{display:none}
+.lane{position:relative;min-width:0;height:var(--h,48px);border-bottom:2px dashed #ffd00d66;border-right:10px solid #f92e14}
+.duck{position:absolute;top:50%;margin-top:calc(var(--f,28px) / -2);height:var(--f,28px);left:0;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.duck b{font-size:var(--f,28px);line-height:1;display:inline-block;transform:scaleX(-1)}
+.duck span{background:#ffd00d;color:#12142c;font-weight:700;border-radius:8px;padding:0 6px;font-size:calc(var(--f,28px) * .5 + 1px);line-height:var(--f,28px);max-width:var(--t,130px);overflow:hidden;text-overflow:ellipsis}
 .won{background:#f92e14aa}
 #hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:28%;aspect-ratio:1;border-radius:50%;background:#050e7d;border:5px solid #ffd00d;display:flex;align-items:center;justify-content:center}
 #hub img{width:92%}
@@ -41,6 +42,7 @@ button:disabled,textarea:disabled{opacity:.5}
 <div class="row">
 <button id="race">Start duck race</button>
 <button id="pick">Spin the wheel</button>
+<button id="shuffle">Shuffle names</button>
 <label><input type="checkbox" id="remove"> Remove winner after each draw</label>
 </div>
 <div id="winner" aria-live="polite"></div>
@@ -58,6 +60,14 @@ function random(n) {
   return a[0] % n;
 }
 function lanes(names) {
+  const cols = Math.max(1, Math.min(Math.ceil(names.length / 25), window.innerWidth < 700 ? 2 : 4));
+  const rows = Math.max(1, Math.ceil(names.length / cols));
+  const h = Math.min(48, (window.innerHeight - 90) / rows);
+  $("pond").style.gridTemplateRows = `repeat(${rows}, auto)`;
+  $("pond").style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+  $("pond").style.setProperty("--t", cols > 1 ? (window.innerWidth < 700 ? "70px" : "100px") : "130px");
+  $("pond").style.setProperty("--h", h + "px");
+  $("pond").style.setProperty("--f", Math.max(11, Math.min(28, h - 2)) + "px");
   $("pond").replaceChildren(...names.map(name => {
     const lane = document.createElement("div"), duck = document.createElement("div");
     lane.className = "lane";
@@ -73,11 +83,11 @@ function lanes(names) {
 function finish(names, w) {
   $("winner").textContent = "🏆 " + names[w] + " wins!";
   const lane = $("pond").hidden ? null : $("pond").children[w];
-  if (lane) { lane.classList.add("won"); $("pond").scrollTop = lane.offsetTop - $("pond").offsetTop - 60; }
+  if (lane) { lane.classList.add("won"); lane.style.zIndex = 1; lane.firstChild.style.zIndex = 1; }
   if ($("remove").checked) { names.splice(w, 1); $("names").value = names.join("\n"); save(); }
   busy(false);
 }
-function busy(on) { for (const id of ["race", "pick", "names"]) $(id).disabled = on; }
+function busy(on) { for (const id of ["race", "pick", "shuffle", "names"]) $(id).disabled = on; }
 function save() { try { localStorage.setItem("names", $("names").value); } catch {} }
 
 $("pick").onclick = () => {
@@ -124,6 +134,7 @@ $("race").onclick = () => {
   show(false);
   lanes(names);
   $("winner").textContent = "They’re off!";
+  $("winner").scrollIntoView({behavior: "smooth", block: "start"});
   const w = random(names.length);
   const time = names.map((_, i) => i === w ? 9000 : 9400 + Math.random() * 2600);
   const phase = names.map(() => Math.random() * 6);
@@ -140,6 +151,18 @@ $("race").onclick = () => {
     if (t < time[w]) requestAnimationFrame(step); else finish(names, w);
   }
   requestAnimationFrame(step);
+};
+$("shuffle").onclick = () => {
+  const names = list();
+  for (let i = names.length - 1; i > 0; i--) {
+    const j = random(i + 1);
+    [names[i], names[j]] = [names[j], names[i]];
+  }
+  $("names").value = names.join("\n");
+  save();
+  show(false);
+  lanes(names);
+  $("winner").textContent = "";
 };
 $("names").addEventListener("input", () => { save(); show(false); lanes(list()); });
 lanes(list());
