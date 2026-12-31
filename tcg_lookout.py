@@ -4,7 +4,7 @@
   python tcg_lookout.py export
   python tcg_lookout.py search charizard
 """
-import json, re, sqlite3, sys, time
+import datetime as dt, json, re, sqlite3, sys, time
 from urllib.robotparser import RobotFileParser
 import requests
 
@@ -72,7 +72,10 @@ def shopify(base, robots):
                 if v["title"] != "Default Title":
                     title += f" - {v['title']}"
                 pics = p.get("images") or []
-                pic = v.get("featured_image") or (pics[0] if pics else {})
+                pic = v.get("featured_image")
+                if not pic and v.get("image_id"):
+                    pic = next((im for im in pics if im.get("id") == v["image_id"]), None)
+                pic = pic or (pics[0] if pics else {})
                 yield (title, float(v["price"]), bool(v.get("available")),
                        f"{base}/products/{p['handle']}", extra, pic.get("src", ""))
 
@@ -84,7 +87,7 @@ def woocommerce(base, robots):
         for p in data:
             pr = p["prices"]
             price = int(pr["price"]) / 10 ** pr["currency_minor_unit"]
-            extra = " ".join(c["name"] for c in p.get("categories", []))
+            extra = " ".join(c["name"] for c in p.get("categories", []) + p.get("tags", []))
             pics = p.get("images") or []
             pic = (pics[0].get("thumbnail") or pics[0].get("src", "")) if pics else ""
             yield p["name"], price, p["is_in_stock"], p["permalink"], extra, pic
@@ -180,7 +183,11 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["scrape"]:
         scrape()
         export()
-        database().execute("VACUUM")
+        # VACUUM rewrites the whole database file byte-for-byte, even when almost
+        # nothing changed, which bloats the git history of cards.db if done daily.
+        # Doing it monthly instead keeps the file tidy without that daily cost.
+        if dt.date.today().day == 1:
+            database().execute("VACUUM")
     elif sys.argv[1:2] == ["export"]:
         export()
     elif sys.argv[1:2] == ["search"]:

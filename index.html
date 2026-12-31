@@ -30,7 +30,7 @@ label{display:flex;gap:6px;align-items:center;min-height:42px}
 label input{width:20px;height:20px;accent-color:var(--accent)}
 #status{color:var(--soft)}
 ul{list-style:none;margin:0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
-li a{display:flex;flex-direction:column;gap:8px;height:100%;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;color:inherit;text-decoration:none;overflow-wrap:anywhere}
+li a,li span{display:flex;flex-direction:column;gap:8px;height:100%;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;color:inherit;text-decoration:none;overflow-wrap:anywhere}
 li a:hover{border-color:var(--accent)}
 .pic{height:220px;display:flex;align-items:center;justify-content:center;background:var(--bg);border-radius:8px;color:var(--soft);font-size:.9rem}
 .pic img{max-width:100%;max-height:100%;object-fit:contain}
@@ -47,7 +47,7 @@ footer{color:var(--soft);font-size:.9rem;padding-top:24px;padding-bottom:32px}
 <header><div class="wrap">
 <h1><img src="logo.png" width="720" height="460" alt="TCG Lookout"></h1>
 <p>Compare Pokémon card prices at South African shops.</p>
-<nav style="display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:10px"><a href="index.html" aria-current="page" style="padding:8px 14px;border-radius:20px;font-weight:700;text-decoration:none;border:2px solid #ffd00d;background:#ffd00d;color:#12142c">Price search</a><a href="iso.html" style="padding:8px 14px;border-radius:20px;font-weight:700;text-decoration:none;border:2px solid #ffd00d;color:#ffd00d">ISO board</a><a href="duck-race.html" style="padding:8px 14px;border-radius:20px;font-weight:700;text-decoration:none;border:2px solid #ffd00d;color:#ffd00d">Duck race</a><a href="community.html" style="padding:8px 14px;border-radius:20px;font-weight:700;text-decoration:none;border:2px solid #ffd00d;color:#ffd00d">Community</a></nav>
+<nav style="display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:10px"><a href="index.html" aria-current="page" style="padding:8px 14px;border-radius:20px;font-weight:700;text-decoration:none;border:2px solid #ffd00d;background:#ffd00d;color:#12142c">Price search</a><a href="iso.html" style="padding:8px 14px;border-radius:20px;font-weight:700;text-decoration:none;border:2px solid #ffd00d;color:#ffd00d">ISO board</a><a href="duck-race.html" style="padding:8px 14px;border-radius:20px;font-weight:700;text-decoration:none;border:2px solid #ffd00d;color:#ffd00d">Duck race</a><a href="community.html" style="padding:8px 14px;border-radius:20px;font-weight:700;text-decoration:none;border:2px solid #ffd00d;color:#ffd00d">Community</a><a href="stats.html" style="padding:8px 14px;border-radius:20px;font-weight:700;text-decoration:none;border:2px solid #ffd00d;color:#ffd00d">Stats</a></nav>
 </div></header>
 <div class="bar"><div class="wrap">
 <input type="search" id="q" placeholder="Search a card, set or box" aria-label="Search" autocomplete="off">
@@ -120,10 +120,10 @@ function render() {
 
   $("list").replaceChildren(...found.slice(0, limit).map(c => {
     const li = el("li", c.in_stock ? "" : "out");
-    const a = el("a", "");
-    if (/^https?:/.test(c.url)) a.href = c.url;
-    a.target = "_blank";
-    a.rel = "noopener";
+    const live = /^https?:/.test(c.url);
+    const a = el(live ? "a" : "span", "");
+    if (live) { a.href = c.url; a.target = "_blank"; a.rel = "noopener"; }
+    else a.style.cursor = "default";
     const meta = el("span", "meta");
     meta.append(el("span", "", c.store), el("span", "", c.in_stock ? "In stock" : "Sold out"));
     const pic = el("span", "pic", "No picture");

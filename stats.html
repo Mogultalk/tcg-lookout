@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Card stats | TCG Lookout</title>
+<meta name="description" content="Pokémon card price stats.">
+<link rel="icon" href="logo.png">
+<style>
+:root{color-scheme:light;--bg:#f3f4fb;--card:#fff;--ink:#12142c;--soft:#555873;--line:#d5d8ec;--sea:#050e7d;--accent:#050e7d;--on:#fff;--tag:#ffd00d}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#12142c;--card:#1d2044;--ink:#f1f2fb;--soft:#b3b6d6;--line:#353968;--sea:#050e7d;--accent:#ffd00d;--on:#12142c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+.wrap{max-width:640px;margin:auto;padding:0 16px}
+header{background:var(--sea);color:#fff;padding:20px 0 16px;text-align:center;border-bottom:5px solid #f92e14}
+header img{width:min(320px,80%);height:auto}
+h1{margin:0 0 6px}
+header p{margin:0}
+h2{font-size:1.2rem;margin:28px 0 10px}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.link{display:block;padding:14px 20px;border-radius:30px;background:#ffd00d;color:#12142c;font-weight:700;text-align:center;text-decoration:none}
+a.link:hover{filter:brightness(1.07)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+span.link{background:var(--card);color:var(--soft);border:2px dashed var(--line)}
+main{padding-bottom:32px}
+input,select,button{font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:12px;padding:10px;width:100%;margin-top:10px}
+button{background:#ffd00d;color:#12142c;border:0;font-weight:700;cursor:pointer}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:14px}
+.big{font-size:1.8rem;font-weight:800}
+.bar{display:grid;grid-template-columns:90px 1fr 90px;gap:8px;align-items:center;margin:8px 0}
+.bar i{display:block;height:22px;background:#ffd00d;border:2px solid #050e7d;border-radius:6px}
+#card img{display:block;max-width:220px;margin:14px auto}
+a{color:var(--accent)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+<h1><img src="logo.png" width="720" height="460" alt="TCG Lookout"></h1>
+<p>Check what a card is going for.</p>
+<nav style="display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:10px"><a href="index.html" style="padding:8px 14px;border-radius:20px;font-weight:700;text-decoration:none;border:2px solid #ffd00d;color:#ffd00d">Price search</a><a href="iso.html" style="padding:8px 14px;border-radius:20px;font-weight:700;text-decoration:none;border:2px solid #ffd00d;color:#ffd00d">ISO board</a><a href="duck-race.html" style="padding:8px 14px;border-radius:20px;font-weight:700;text-decoration:none;border:2px solid #ffd00d;color:#ffd00d">Duck race</a><a href="community.html" style="padding:8px 14px;border-radius:20px;font-weight:700;text-decoration:none;border:2px solid #ffd00d;color:#ffd00d">Community</a><a href="stats.html" aria-current="page" style="padding:8px 14px;border-radius:20px;font-weight:700;text-decoration:none;border:2px solid #ffd00d;background:#ffd00d;color:#12142c">Stats</a></nav>
+</header>
+<main class="wrap">
+<input id="q" type="search" placeholder="Card name, e.g. Umbreon" aria-label="Card name">
+<input id="n" placeholder="Card number (optional)" aria-label="Card number">
+<button id="go">Search</button>
+<p id="msg" role="status"></p>
+<select id="pick" hidden aria-label="Choose a printing"></select>
+<div id="card"></div>
+</main>
+<script src="data.js"></script>
+<script src="chart.js"></script>
+<script>
+const $=id=>document.getElementById(id), API="https://api.tcgdex.net/v2/en/";
+let rate=null;
+fetch("https://open.er-api.com/v6/latest/USD").then(r=>r.json()).then(j=>rate=j.rates).catch(()=>{});
+const el=(t,text,cls)=>{const e=document.createElement(t);if(text)e.textContent=text;if(cls)e.className=cls;return e};
+const money=(v,cur)=>v==null?"No data":(cur==="USD"?"$":"€")+v.toFixed(2)+(rate?" (about R"+(v/(cur==="USD"?1:rate.EUR)*rate.ZAR).toFixed(2)+")":"");
+function box(title){const b=el("section","","box");b.append(el("h2",title));$("card").append(b);return b}
+function show(c){
+  $("card").replaceChildren();
+  if(c.image){const i=el("img");i.src=c.image+"/high.webp";i.alt=c.name;$("card").append(i)}
+  $("card").append(el("h2",c.name+" "+c.localId+(c.set?" ("+c.set.name+")":"")));
+  drawHistory(c,box("Price history"));
+  const p=c.pricing||{}, t=box("TCGplayer market price");
+  const v=Object.entries(p.tcgplayer||{}).filter(([,x])=>x&&x.marketPrice!=null);
+  if(!v.length)t.append(el("p","No TCGplayer price for this card."));
+  for(const [k,x] of v)t.append(el("div",k.replace("-"," ")),el("div",money(x.marketPrice,"USD"),"big"));
+  const m=p.cardmarket, g=box("Cardmarket average price");
+  const rows=m?[["30 days",m.avg30],["7 days",m.avg7],["1 day",m.avg1]].filter(r=>r[1]):[];
+  if(!rows.length)g.append(el("p","No Cardmarket averages for this card."));
+  const max=Math.max(...rows.map(r=>r[1]))||1;
+  for(const [label,val] of rows){const r=el("div","","bar"),w=el("span"),i=el("i");i.style.width=(val/max*100)+"%";w.append(i);r.append(el("span",label),w,el("span","€"+val.toFixed(2)));g.append(r)}
+  const s=box("South African shops"), num=String(c.localId).replace(/^0+/,"").replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+  const found=num?(window.CARDS||[]).filter(x=>x.in_stock&&x.title.toLowerCase().includes(c.name.toLowerCase())&&new RegExp("(^|\\D)0*"+num+"\\s*/").test(x.title)).sort((a,b)=>a.price-b.price).slice(0,5):[];
+  if(!found.length)s.append(el("p","No matching in-stock listing found."));
+  for(const x of found){const a=el("a",x.store+": R"+x.price.toFixed(2));if(/^https?:/.test(x.url))a.href=x.url;a.target="_blank";a.rel="noopener";const l=el("p");l.append(a);s.append(l)}
+  const e=el("a","See eBay sold listings");e.href="https://www.ebay.com/sch/i.html?LH_Sold=1&LH_Complete=1&_nkw="+encodeURIComponent("pokemon "+c.name+" "+c.localId);e.target="_blank";e.rel="noopener";box("Recent sales").append(e);
+}
+const get=async path=>{const r=await fetch(API+path);if(!r.ok)throw 0;return r.json()};
+let requestId=0;
+async function choose(){
+  const id=++requestId;
+  try{
+    const card=await get("cards/"+encodeURIComponent($("pick").value));
+    if(id!==requestId)return;
+    show(card);$("msg").textContent="";
+  }catch{if(id===requestId)$("msg").textContent="Couldn’t load that card. Try again.";}
+}
+$("go").onclick=async()=>{
+  const id=++requestId;
+  const q=$("q").value.trim(),n=$("n").value.split("/")[0].trim().replace(/^0+/,"").toLowerCase();
+  if(q.length<3)return $("msg").textContent="Type at least 3 letters.";
+  $("msg").textContent="Searching…";$("card").replaceChildren();$("pick").hidden=true;
+  try{
+    const list=(await get("cards?name="+encodeURIComponent(q))).filter(c=>!(c.image||"").includes("/tcgp/")&&(!n||String(c.localId).replace(/^0+/,"").toLowerCase()===n)).reverse();
+    if(id!==requestId)return;
+    if(!list.length)return $("msg").textContent="No card found.";
+    $("pick").replaceChildren(...list.map(c=>new Option(c.name+" "+c.localId+" ("+c.id.split("-")[0]+")",c.id)));
+    $("pick").hidden=false;choose();
+  }catch{if(id===requestId)$("msg").textContent="Search didn’t load. Check your connection.";}
+};
+$("pick").onchange=choose;
+for(const id of ["q","n"])$(id).onkeydown=e=>{if(e.key==="Enter")$("go").click()};
+</script>
+</body>
+</html>
