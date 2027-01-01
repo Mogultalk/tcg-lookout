@@ -11,14 +11,14 @@ function lineChart(box, series) {
     const line = d.map((p, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(p[1]).toFixed(1)).join("");
     const change = v.at(-1) - v[0];
     const pct = v[0] ? " (" + (change / v[0] * 100).toFixed(2) + "%)" : "";
-    const label = () => out.innerHTML = `<div class="big">$${v.at(-1).toFixed(2)}</div><div>${change < 0 ? "▼ -" : "▲ +"}$${Math.abs(change).toFixed(2)}${pct} since ${d[0][0]}</div>`;
+    const label = () => out.innerHTML = `<div class="big">${rand(v.at(-1))}</div><div>${change < 0 ? "▼ -" : "▲ +"}${rand(Math.abs(change))}${pct} since ${d[0][0]}</div>`;
     label();
-    svg.innerHTML = `<svg viewBox="0 0 300 150" style="width:100%;touch-action:pan-y;margin-top:8px" role="img" aria-label="Price history"><path d="${line}L300 150L0 150Z" fill="#ffd00d" opacity=".25"/><path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2"/></svg><div style="display:flex;justify-content:space-between;font-size:.8rem"><span>${d[0][0]}</span><span>low $${Math.min(...v).toFixed(2)}, high $${Math.max(...v).toFixed(2)}</span><span>${d.at(-1)[0]}</span></div>`;
+    svg.innerHTML = `<svg viewBox="0 0 300 150" style="width:100%;touch-action:pan-y;margin-top:8px" role="img" aria-label="Price history"><path d="${line}L300 150L0 150Z" fill="#ffd00d" opacity=".25"/><path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2"/></svg><div style="display:flex;justify-content:space-between;font-size:.8rem"><span>${d[0][0]}</span><span>low ${rand(Math.min(...v))}, high ${rand(Math.max(...v))}</span><span>${d.at(-1)[0]}</span></div>`;
     const s = svg.firstChild;
     s.onpointermove = s.onpointerdown = e => {
       const r = s.getBoundingClientRect();
       const p = d[Math.max(0, Math.min(d.length - 1, Math.round((e.clientX - r.left) / r.width * (d.length - 1))))];
-      out.innerHTML = `<div class="big">$${p[1].toFixed(2)}</div><div>${p[0]}</div>`;
+      out.innerHTML = `<div class="big">${rand(p[1])}</div><div>${p[0]}</div>`;
     };
     s.onpointerleave = label;
   }
@@ -46,7 +46,8 @@ async function drawHistory(card, box) {
       const h = document.createElement("p");
       h.textContent = type;
       box.append(h);
-      lineChart(box, series);
+      if (!rate) { box.append("Rand prices are unavailable right now."); continue; }
+      lineChart(box, series.map(([day, usd]) => [day, toRand(usd, "USD")]));
     }
   } catch {
     box.append("Price history isn’t available yet.");

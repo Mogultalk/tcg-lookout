@@ -53,9 +53,11 @@ a{color:var(--accent)}
 <script>
 const $=id=>document.getElementById(id), API="https://api.tcgdex.net/v2/en/";
 let rate=null;
-fetch("https://open.er-api.com/v6/latest/USD").then(r=>r.json()).then(j=>rate=j.rates).catch(()=>{});
+const rateReady=fetch("https://open.er-api.com/v6/latest/USD").then(r=>r.json()).then(j=>rate=j.rates).catch(()=>{});
+const rand=v=>new Intl.NumberFormat("en-ZA",{style:"currency",currency:"ZAR"}).format(v);
 const el=(t,text,cls)=>{const e=document.createElement(t);if(text)e.textContent=text;if(cls)e.className=cls;return e};
-const money=(v,cur)=>v==null?"No data":(cur==="USD"?"$":"€")+v.toFixed(2)+(rate?" (about R"+(v/(cur==="USD"?1:rate.EUR)*rate.ZAR).toFixed(2)+")":"");
+const toRand=(v,cur)=>rate?v/(cur==="EUR"?rate.EUR:1)*rate.ZAR:null;
+const money=(v,cur)=>v==null?"No data":rate?"About "+rand(toRand(v,cur)):"Rand price unavailable";
 function box(title){const b=el("section","","box");b.append(el("h2",title));$("card").append(b);return b}
 function show(c){
   $("card").replaceChildren();
@@ -70,12 +72,14 @@ function show(c){
   const rows=m?[["30 days",m.avg30],["7 days",m.avg7],["1 day",m.avg1]].filter(r=>r[1]):[];
   if(!rows.length)g.append(el("p","No Cardmarket averages for this card."));
   const max=Math.max(...rows.map(r=>r[1]))||1;
-  for(const [label,val] of rows){const r=el("div","","bar"),w=el("span"),i=el("i");i.style.width=(val/max*100)+"%";w.append(i);r.append(el("span",label),w,el("span","€"+val.toFixed(2)));g.append(r)}
+  for(const [label,val] of rows){const r=el("div","","bar"),w=el("span"),i=el("i");i.style.width=(val/max*100)+"%";w.append(i);r.append(el("span",label),w,el("span",rate?rand(toRand(val,"EUR")):"No rate"));g.append(r)}
   const s=box("South African shops"), num=String(c.localId).replace(/^0+/,"").replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
   const found=num?(window.CARDS||[]).filter(x=>x.in_stock&&x.title.toLowerCase().includes(c.name.toLowerCase())&&new RegExp("(^|\\D)0*"+num+"\\s*/").test(x.title)).sort((a,b)=>a.price-b.price).slice(0,5):[];
   if(!found.length)s.append(el("p","No matching in-stock listing found."));
   for(const x of found){const a=el("a",x.store+": R"+x.price.toFixed(2));if(/^https?:/.test(x.url))a.href=x.url;a.target="_blank";a.rel="noopener";const l=el("p");l.append(a);s.append(l)}
-  const e=el("a","See eBay sold listings");e.href="https://www.ebay.com/sch/i.html?LH_Sold=1&LH_Complete=1&_nkw="+encodeURIComponent("pokemon "+c.name+" "+c.localId);e.target="_blank";e.rel="noopener";box("Recent sales").append(e);
+  const url="https://www.ebay.com/sch/i.html?_nkw="+encodeURIComponent("pokemon "+c.name+" "+c.localId), sales=box("eBay");
+  for(const [text,href] of [["Currently listed (asking prices)",url],["Last sold (sign in to eBay first)",url+"&LH_Sold=1&LH_Complete=1"]]){const a=el("a",text);a.href=href;a.target="_blank";a.rel="noopener";const l=el("p");l.append(a);sales.append(l)}
+  sales.append(el("p","eBay shows prices in its own currency. Without signing in, the last sold link won’t show sold prices."));
 }
 const get=async path=>{const r=await fetch(API+path);if(!r.ok)throw 0;return r.json()};
 let requestId=0;
@@ -83,6 +87,8 @@ async function choose(){
   const id=++requestId;
   try{
     const card=await get("cards/"+encodeURIComponent($("pick").value));
+    if(id!==requestId)return;
+    await rateReady;
     if(id!==requestId)return;
     show(card);$("msg").textContent="";
   }catch{if(id===requestId)$("msg").textContent="Couldn’t load that card. Try again.";}
