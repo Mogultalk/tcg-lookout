@@ -73,8 +73,17 @@ function show(c){
   if(!rows.length)g.append(el("p","No Cardmarket averages for this card."));
   const max=Math.max(...rows.map(r=>r[1]))||1;
   for(const [label,val] of rows){const r=el("div","","bar"),w=el("span"),i=el("i");i.style.width=(val/max*100)+"%";w.append(i);r.append(el("span",label),w,el("span",rate?rand(toRand(val,"EUR")):"No rate"));g.append(r)}
-  const s=box("South African shops"), num=String(c.localId).replace(/^0+/,"").replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
-  const found=num?(window.CARDS||[]).filter(x=>x.in_stock&&x.title.toLowerCase().includes(c.name.toLowerCase())&&new RegExp("(^|\\D)0*"+num+"\\s*/").test(x.title)).sort((a,b)=>a.price-b.price).slice(0,5):[];
+  const s=box("South African shops"), esc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+  const num=esc(String(c.localId).replace(/^0+/,""));
+  // Match on the card's full number AND its set's total, not just the number:
+  // lots of Pokémon share a number like "54" across different sets, so without
+  // the total, a shop's listing for the wrong printing could still match.
+  const total=c.set&&c.set.cardCount&&(c.set.cardCount.official||c.set.cardCount.total);
+  const pattern=num?new RegExp("(^|\\D)0*"+num+"\\s*/\\s*0*"+(total?esc(String(total)):"\\d+")+"(\\D|$)"):null;
+  // Match the card's name as a whole word, not a substring: "Mew" would
+  // otherwise also match "Mewtwo", "Ho-Oh" would match inside other names, etc.
+  const nameRx=new RegExp("\\b"+esc(c.name.toLowerCase())+"\\b");
+  const found=pattern?(window.CARDS||[]).filter(x=>x.in_stock&&nameRx.test(x.title.toLowerCase())&&pattern.test(x.title)).sort((a,b)=>a.price-b.price).slice(0,5):[];
   if(!found.length)s.append(el("p","No matching in-stock listing found."));
   for(const x of found){const a=el("a",x.store+": R"+x.price.toFixed(2));if(/^https?:/.test(x.url))a.href=x.url;a.target="_blank";a.rel="noopener";const l=el("p");l.append(a);s.append(l)}
   const url="https://www.ebay.com/sch/i.html?_nkw="+encodeURIComponent("pokemon "+c.name+" "+c.localId), sales=box("eBay");
