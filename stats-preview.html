@@ -19,7 +19,7 @@ dt{color:var(--soft)}
 dd{margin:0;font-size:1.7rem;font-weight:800}
 section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:16px}
 h2{font-size:1.15rem;margin:0 0 10px}
-.row{display:grid;grid-template-columns:minmax(0,38%) 1fr 70px;gap:10px;align-items:center;margin:7px 0}
+.row{display:grid;grid-template-columns:minmax(0,34%) 1fr 95px;gap:10px;align-items:center;margin:7px 0}
 .bar{height:14px;background:var(--bar);border-radius:3px}
 input,select{font:inherit;width:100%;min-height:44px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
 svg{width:100%;height:120px}
@@ -33,18 +33,23 @@ small{color:var(--soft)}
 <dl id="totals"></dl>
 <section><h2>Compare a card across shops</h2>
 <input id="q" type="search" value="Charizard" aria-label="Card name">
-<div id="compare"></div></section>
+<div id="compare"></div>
+<p><a id="listed" target="_blank" rel="noopener">eBay: currently listed</a><br><a id="sold" target="_blank" rel="noopener">eBay: last sold</a></p>
+<small>eBay links open overseas listings in eBay’s own currency. The sold page may ask you to sign in.</small></section>
 <section><h2>Listings per shop</h2>
 <select id="stock" aria-label="Which listings"><option value="">All listings</option><option value="1">In stock only</option></select>
 <div id="shops"></div></section>
 <section><h2>What in-stock items cost</h2><div id="prices"></div></section>
-<section><h2>Price over time</h2>
-<svg viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-label="Sample price trend"><polyline points="0,70 50,62 100,66 150,45 200,50 250,30 300,36"/></svg>
-<small>Example line only. Real trends need prices saved day by day, which the scraper doesn’t do yet.</small></section>
+<section><h2 id="htitle">Price history</h2>
+<svg viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-label="Sample price history in rand"><polyline id="line"/></svg>
+<div id="axis" style="display:flex;justify-content:space-between"></div>
+<p id="range"></p>
+<small>Made-up example. Real history starts once the scraper saves each day’s prices.</small></section>
 </main>
 <script src="data.js"></script>
 <script>
 const $ = id => document.getElementById(id);
+const rand = v => new Intl.NumberFormat("en-ZA", {style: "currency", currency: "ZAR"}).format(v);
 const real = !!(window.CARDS && window.CARDS.length);
 let cards = window.CARDS;
 if (!real) {
@@ -78,7 +83,7 @@ function bars(id, rows, format) {
 const live = cards.filter(c => c.in_stock);
 const sorted = live.map(c => c.price).sort((a, b) => a - b);
 const stores = [...new Set(cards.map(c => c.store))];
-for (const [label, value] of [["Listings", cards.length], ["In stock", live.length], ["Shops", stores.length], ["Middle price", "R" + Math.round(sorted[Math.floor(sorted.length / 2)] || 0)]]) {
+for (const [label, value] of [["Listings", cards.length], ["In stock", live.length], ["Shops", stores.length], ["Middle price", rand(sorted[Math.floor(sorted.length / 2)] || 0)]]) {
   const box = document.createElement("div");
   box.append(Object.assign(document.createElement("dt"), {textContent: label}), Object.assign(document.createElement("dd"), {textContent: value}));
   $("totals").append(box);
@@ -88,15 +93,35 @@ function compare() {
   const best = {};
   if (q) for (const c of live)
     if (c.title.toLowerCase().includes(q)) best[c.store] = Math.min(best[c.store] ?? Infinity, c.price);
-  bars("compare", Object.entries(best).sort((a, b) => a[1] - b[1]).slice(0, 8), v => "R" + Math.round(v));
+  bars("compare", Object.entries(best).sort((a, b) => a[1] - b[1]).slice(0, 8), rand);
+}
+function extras() {
+  const q = $("q").value.trim() || "Pokemon card";
+  const url = "https://www.ebay.com/sch/i.html?_nkw=" + encodeURIComponent("pokemon " + q);
+  $("listed").href = url;
+  $("sold").href = url + "&LH_Sold=1&LH_Complete=1";
+  let seed = [...q.toLowerCase()].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 7);
+  const prices = [];
+  let price = 100 + seed;
+  for (let i = 0; i < 12; i++) {
+    seed = (seed * 73 + 41) % 997;
+    price = Math.max(20, price + (seed % 81) - 38);
+    prices.push(price);
+  }
+  const lo = Math.min(...prices), hi = Math.max(...prices);
+  $("line").setAttribute("points", prices.map((p, i) => `${i * 300 / 11},${90 - (p - lo) / (hi - lo || 1) * 80}`).join(" "));
+  $("htitle").textContent = "Price history: " + q;
+  $("axis").replaceChildren(...["12 weeks ago", "Today"].map(t => Object.assign(document.createElement("small"), {textContent: t})));
+  $("range").textContent = `Lowest ${rand(lo)}, highest ${rand(hi)}, latest ${rand(prices[11])}`;
 }
 function shops() {
   const list = $("stock").value ? live : cards;
   bars("shops", stores.map(s => [s, list.filter(c => c.store === s).length]).sort((a, b) => b[1] - a[1]), v => v);
 }
-bars("prices", [["Under R50", 0, 50], ["R50 to R199", 50, 200], ["R200 to R999", 200, 1000], ["R1,000 and up", 1000, Infinity]]
+bars("prices", [["Under R50", 0, 50], ["R50 to R199", 50, 200], ["R200 to R999", 200, 1000], ["R1 000 and up", 1000, Infinity]]
   .map(([label, lo, hi]) => [label, live.filter(c => c.price >= lo && c.price < hi).length]), v => v);
-$("q").addEventListener("input", compare);
+$("q").addEventListener("input", () => { compare(); extras(); });
+extras();
 $("stock").addEventListener("input", shops);
 compare();
 shops();
