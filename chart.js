@@ -13,7 +13,7 @@ function lineChart(box, series) {
     const pct = v[0] ? " (" + (change / v[0] * 100).toFixed(2) + "%)" : "";
     const label = () => out.innerHTML = `<div class="big">${rand(v.at(-1))}</div><div>${change < 0 ? "▼ -" : "▲ +"}${rand(Math.abs(change))}${pct} since ${d[0][0]}</div>`;
     label();
-    svg.innerHTML = `<svg viewBox="0 0 300 150" style="width:100%;touch-action:pan-y;margin-top:8px" role="img" aria-label="Price history"><path d="${line}L300 150L0 150Z" fill="#ffd00d" opacity=".25"/><path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2"/></svg><div style="display:flex;justify-content:space-between;font-size:.8rem"><span>${d[0][0]}</span><span>low ${rand(Math.min(...v))}, high ${rand(Math.max(...v))}</span><span>${d.at(-1)[0]}</span></div>`;
+    svg.innerHTML = `<svg viewBox="0 0 300 150" style="width:100%;touch-action:pan-y;margin-top:8px" role="img" aria-label="Price history"><path d="${line}L300 150L0 150Z" fill="#ffd00d" opacity=".25"/><path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2"/>${d.length === 1 ? `<circle cx="0" cy="${y(v[0]).toFixed(1)}" r="5" fill="var(--accent)" transform="translate(150 0)"/>` : ""}</svg><div style="display:flex;justify-content:space-between;font-size:.8rem"><span>${d[0][0]}</span><span>low ${rand(Math.min(...v))}, high ${rand(Math.max(...v))}</span><span>${d.at(-1)[0]}</span></div>`;
     const s = svg.firstChild;
     s.onpointermove = s.onpointerdown = e => {
       const r = s.getBoundingClientRect();

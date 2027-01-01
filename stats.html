@@ -78,7 +78,7 @@ function show(c){
   if(!found.length)s.append(el("p","No matching in-stock listing found."));
   for(const x of found){const a=el("a",x.store+": R"+x.price.toFixed(2));if(/^https?:/.test(x.url))a.href=x.url;a.target="_blank";a.rel="noopener";const l=el("p");l.append(a);s.append(l)}
   const url="https://www.ebay.com/sch/i.html?_nkw="+encodeURIComponent("pokemon "+c.name+" "+c.localId), sales=box("eBay");
-  for(const [text,href] of [["Currently listed (asking prices)",url],["Last sold (sign in to eBay first)",url+"&LH_Sold=1&LH_Complete=1"]]){const a=el("a",text);a.href=href;a.target="_blank";a.rel="noopener";const l=el("p");l.append(a);sales.append(l)}
+  for(const [text,href] of [["Currently listed (asking prices)",url],["Last sold (sign in to eBay first)",url+"&LH_Sold=1&LH_Complete=1"]]){const a=el("a",text);a.href=href;a.target="_blank";a.rel="noopener noreferrer";a.referrerPolicy="no-referrer";const l=el("p");l.append(a);sales.append(l)}
   sales.append(el("p","eBay shows prices in its own currency. Without signing in, the last sold link won’t show sold prices."));
 }
 const get=async path=>{const r=await fetch(API+path);if(!r.ok)throw 0;return r.json()};
